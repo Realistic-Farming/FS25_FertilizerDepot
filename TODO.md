@@ -82,3 +82,9 @@
 - [x] `build.py`: keeps the `.git` file out of the zip. In a git worktree `.git` is a file, not a directory, so EXCLUDE_DIRS alone let it into the zip.
 - [x] Built from a worktree before and after this change: development's zip had 97 entries, one of them the worktree `.git` file; this branch's has 96, with exactly that file removed, every other entry byte-identical (CRC), nothing added.
 - Build tooling only, no in-game check (TESTING row 571).
+
+## 2026-12-12: drive-up sell prompt reads the local player's vehicle
+
+- [x] `src/DepotManager.lua` `_checkDepotVehicles`: the seated vehicle comes from `g_localPlayer:getCurrentVehicle()` (nil without a local player, so a dedicated server does nothing). Bar `FD-T1-drive_up_sell_prompt_test.lua` goes through `DepotManager:update(dt)`; battery `tools/test/mutate_fd_t1_drive_up_prompt.py`, 16 of 16.
+- [~] In game (owed): drive a sprayer with UREA to the unload marker, answer Yes, check the sale and the money.
+- [ ] Known gaps, not part of this change: the same dead field is still the fallback in `_checkDepotProximity` (harmless while `g_localPlayer.rootNode` answers first); the sale request names no vehicle, so the server drains the first vehicle near the depot that holds the product, whoever owns it (no owner check yet); the prompt also shows for products the hall takes as production input.

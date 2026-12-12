@@ -311,7 +311,13 @@ end
 function DepotManager:_checkDepotVehicles()
     if not next(self.depotUnloadNodes) then return end
 
-    local cv = g_currentMission and g_currentMission.controlledVehicle
+    -- FS25 never sets g_currentMission.controlledVehicle (a FS22 field); the vehicle the
+    -- local player sits in is g_localPlayer:getCurrentVehicle() (LoadTrigger.lua:321).
+    -- A dedicated server has no local player, so there is nothing to prompt.
+    local cv = nil
+    if g_localPlayer ~= nil and type(g_localPlayer.getCurrentVehicle) == "function" then
+        cv = g_localPlayer:getCurrentVehicle()
+    end
     if not cv or not cv.rootNode then
         if self._nearUnloadDepotId then
             self._nearUnloadDepotId = nil
