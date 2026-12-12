@@ -83,3 +83,9 @@
 
 - [x] `build.py` keeps the `.git` file out of the zip. In a git worktree `.git` is a file, not a directory, so EXCLUDE_DIRS alone let it into the zip.
 - Build tooling only, no in-game check (TESTING row 571). Found by a fleet sweep that built every mod once from development in a throwaway worktree, on Tyson's word of 2026-10-14.
+
+## 2026-12-12: a Buy-tab purchase pays for the litres that went in (buy charge fix)
+
+- [x] A purchase now fills the vehicle first and charges the farm, and takes depot stock, only for the litres the engine applied. Before, the farm paid for the requested litres even when a unit holding a different product, or the trailer mass limit, let in 0 L or less. The vehicle search now uses the engine's own `getFillUnitAllowsFillType`, so a unit holding another product is skipped and the next compatible one is found. A fill of 0 L charges nothing and says the tank is full.
+- [x] Tests: new bar `FD-T3-buy_charge_filled_test.lua` (54 rows, 18 fail on development); mutation battery 14 of 14 killed.
+- [~] Not proved: in game. It needs a placed depot and a vehicle near it.

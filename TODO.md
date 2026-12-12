@@ -82,3 +82,9 @@
 - [x] `build.py`: keeps the `.git` file out of the zip. In a git worktree `.git` is a file, not a directory, so EXCLUDE_DIRS alone let it into the zip.
 - [x] Built from a worktree before and after this change: development's zip had 97 entries, one of them the worktree `.git` file; this branch's has 96, with exactly that file removed, every other entry byte-identical (CRC), nothing added.
 - Build tooling only, no in-game check (TESTING row 571).
+
+## 2026-12-12: Buy tab charges the litres filled
+
+- [x] `src/DepotSystem.lua`: `vehicleFillUnitAccepts` uses `getFillUnitAllowsFillType`; `buyFillType` reads the price once, checks the balance on the requested litres, fills, then charges `price x actualFilled` and takes `min(actualFilled, stock)`; a 0 L fill returns `fd_depot_tank_full` and charges nothing. Bar `FD-T3-buy_charge_filled_test.lua` goes through `FDNetworkSyncBridge.sendAction(ACTION_PURCHASE, ...)`; battery `tools/test/mutate_fd_t3_buy_charge_filled.py`, 14 of 14.
+- [~] In game (owed): buy UREA with a sprayer half full of UAN32 near the depot; expect no charge.
+- [ ] Known gaps, not part of this change: the 0 L refusal reuses the "tank is full" text, also for a mass-limit refusal; the balance check uses the requested litres, so a farm that could pay only for a mass-limited part is refused; a Products order (bag or tank) still charges before its spawn.

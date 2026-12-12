@@ -86,9 +86,13 @@ end
 -- Finds a compatible vehicle+fillUnit near a world position (px, pz).
 -- forSell=true  → unit currently HAS the fill type loaded.
 -- forSell=false → unit can ACCEPT the fill type and has free capacity.
+-- "Accept" is getFillUnitAllowsFillType, the check addFillUnitFillLevel itself makes
+-- (FillUnit.lua:798, :1130): the unit holds the same type, or is below the type-change
+-- threshold. getFillUnitSupportsFillType only says the type is on the unit's list, so a
+-- unit holding a different product passed it and then took 0 L.
 local function vehicleFillUnitAccepts(veh, fuIdx, fillTypeIndex)
-    if veh.getFillUnitSupportsFillType == nil then return false end
-    return veh:getFillUnitSupportsFillType(fuIdx, fillTypeIndex)
+    if veh.getFillUnitAllowsFillType == nil then return false end
+    return veh:getFillUnitAllowsFillType(fuIdx, fillTypeIndex)
 end
 
 local function findVehicleNearPosition(px, pz, fillTypeIndex, forSell, radiusSq)
@@ -263,24 +267,32 @@ function DepotSystem:buyFillType(depotId, fillTypeName, fillTypeIndex, requested
     if freeCapacity <= 0 then return false, "fd_depot_tank_full", 0 end
     liters = math.min(liters, freeCapacity)
 
-    local cost = self._pricing:calculateBuyCost(fillTypeName, liters, farmId)
+    -- One price per litre, read once, so the charge below cannot differ from the check.
+    local unitPrice = self._pricing:getBuyPrice(fillTypeName, farmId)
+    local cost = unitPrice * liters
 
     local farm = g_farmManager and g_farmManager:getFarmById(farmId)
     if not farm then return false, "fd_error_farm", 0 end
     if farm:getBalance() < cost then return false, "fd_depot_no_money", 0 end
 
-    local fromStorage = math.min(liters, depot.storageLevel[fillTypeName] or 0)
+    -- Fill first, charge for what went in. The engine returns the litres it applied
+    -- (FillUnit.lua:1130, appliedDelta), 0 on every refusal: a different product in the
+    -- unit, the trailer mass limit, a full unit.
+    local actualFilled = vehicle:addFillUnitFillLevel(farmId, unitIndex, liters, fillTypeIndex,
+                                                      ToolType.UNDEFINED, nil)
+    actualFilled = math.max(0, math.min(liters, tonumber(actualFilled) or 0))
+    DepotLogger.info("Depot fill result: vehicle='%s' fu=%d requested=%.0f filled=%.0f type=%s",
+        tostring(vehicle.typeName or "?"), unitIndex, liters, actualFilled, fillTypeName)
+    if actualFilled <= 0 then return false, "fd_depot_tank_full", 0 end
+
+    local fromStorage = math.min(actualFilled, depot.storageLevel[fillTypeName] or 0)
     if fromStorage > 0 then
         depot.storageLevel[fillTypeName] = (depot.storageLevel[fillTypeName] or 0) - fromStorage
     end
 
-    g_currentMission:addMoney(-cost, farmId, MoneyType.PURCHASE_FERTILIZER, true, true)
-    local actualFilled = vehicle:addFillUnitFillLevel(farmId, unitIndex, liters, fillTypeIndex,
-                                                      ToolType.UNDEFINED, nil)
-    DepotLogger.info("Depot fill result: vehicle='%s' fu=%d requested=%.0f filled=%.0f type=%s",
-        tostring(vehicle.typeName or "?"), unitIndex, liters, actualFilled or 0, fillTypeName)
+    g_currentMission:addMoney(-(unitPrice * actualFilled), farmId, MoneyType.PURCHASE_FERTILIZER, true, true)
 
-    return true, "fd_depot_buy_success", actualFilled or liters
+    return true, "fd_depot_buy_success", actualFilled
 end
 
 -- ─── Product Order (bigBag / liquidTank spawn) ───────────
