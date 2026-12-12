@@ -89,3 +89,9 @@
 - [x] A purchase now fills the vehicle first and charges the farm, and takes depot stock, only for the litres the engine applied. Before, the farm paid for the requested litres even when a unit holding a different product, or the trailer mass limit, let in 0 L or less. The vehicle search now uses the engine's own `getFillUnitAllowsFillType`, so a unit holding another product is skipped and the next compatible one is found. A fill of 0 L charges nothing and says the tank is full.
 - [x] Tests: new bar `FD-T3-buy_charge_filled_test.lua` (54 rows, 18 fail on development); mutation battery 14 of 14 killed.
 - [~] Not proved: in game. It needs a placed depot and a vehicle near it.
+
+## 2026-12-12: the drive-up sell prompt shows (drive-up sell prompt fix)
+
+- [x] Driving a vehicle that holds a depot product to within 8 m of a depot's unload marker now asks "Sell N L of X to depot for Y?". The check read `g_currentMission.controlledVehicle`, a FS22 field that FS25 never sets, so the prompt could never show. It now reads the vehicle the local player sits in, `g_localPlayer:getCurrentVehicle()`.
+- [x] Tests: new bar `FD-T1-drive_up_sell_prompt_test.lua` (26 rows, 14 fail on development); mutation battery 16 of 16 killed.
+- [~] Not proved: in game. The prompt opens a Yes/No dialog and needs a placed depot, a loaded sprayer and a seated player.

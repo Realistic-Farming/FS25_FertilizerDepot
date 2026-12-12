@@ -88,3 +88,9 @@
 - [x] `src/DepotSystem.lua`: `vehicleFillUnitAccepts` uses `getFillUnitAllowsFillType`; `buyFillType` reads the price once, checks the balance on the requested litres, fills, then charges `price x actualFilled` and takes `min(actualFilled, stock)`; a 0 L fill returns `fd_depot_tank_full` and charges nothing. Bar `FD-T3-buy_charge_filled_test.lua` goes through `FDNetworkSyncBridge.sendAction(ACTION_PURCHASE, ...)`; battery `tools/test/mutate_fd_t3_buy_charge_filled.py`, 14 of 14.
 - [~] In game (owed): buy UREA with a sprayer half full of UAN32 near the depot; expect no charge.
 - [ ] Known gaps, not part of this change: the 0 L refusal reuses the "tank is full" text, also for a mass-limit refusal; the balance check uses the requested litres, so a farm that could pay only for a mass-limited part is refused; a Products order (bag or tank) still charges before its spawn.
+
+## 2026-12-12: drive-up sell prompt reads the local player's vehicle
+
+- [x] `src/DepotManager.lua` `_checkDepotVehicles`: the seated vehicle comes from `g_localPlayer:getCurrentVehicle()` (nil without a local player, so a dedicated server does nothing). Bar `FD-T1-drive_up_sell_prompt_test.lua` goes through `DepotManager:update(dt)`; battery `tools/test/mutate_fd_t1_drive_up_prompt.py`, 16 of 16.
+- [~] In game (owed): drive a sprayer with UREA to the unload marker, answer Yes, check the sale and the money.
+- [ ] Known gaps, not part of this change: the same dead field is still the fallback in `_checkDepotProximity` (harmless while `g_localPlayer.rootNode` answers first); the sale request names no vehicle, so the server drains the first vehicle near the depot that holds the product, whoever owns it (no owner check yet); the prompt also shows for products the hall takes as production input.
