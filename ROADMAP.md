@@ -83,3 +83,9 @@
 
 - [x] `build.py` keeps the `.git` file out of the zip. In a git worktree `.git` is a file, not a directory, so EXCLUDE_DIRS alone let it into the zip.
 - Build tooling only, no in-game check (TESTING row 571). Found by a fleet sweep that built every mod once from development in a throwaway worktree, on Tyson's word of 2026-10-14.
+
+## 2026-12-12: the drive-up sell prompt shows (drive-up sell prompt fix)
+
+- [x] Driving a vehicle that holds a depot product to within 8 m of a depot's unload marker now asks "Sell N L of X to depot for Y?". The check read `g_currentMission.controlledVehicle`, a FS22 field that FS25 never sets, so the prompt could never show. It now reads the vehicle the local player sits in, `g_localPlayer:getCurrentVehicle()`.
+- [x] Tests: new bar `FD-T1-drive_up_sell_prompt_test.lua` (26 rows, 14 fail on development); mutation battery 16 of 16 killed.
+- [~] Not proved: in game. The prompt opens a Yes/No dialog and needs a placed depot, a loaded sprayer and a seated player.
