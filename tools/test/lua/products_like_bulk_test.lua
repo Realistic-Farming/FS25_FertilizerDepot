@@ -1,4 +1,4 @@
---!load: src/config/Constants.lua, src/config/DepotSettings.lua, src/DepotLogger.lua, src/DepotSystem.lua, src/integrations/FDNetworkSyncBridge.lua, src/ui/DepotDialog.lua
+--!load: src/config/Constants.lua, src/config/DepotSettings.lua, src/DepotLogger.lua, src/DepotSystem.lua, src/integrations/SoilFertilizerBridge.lua, src/integrations/FDNetworkSyncBridge.lua, src/ui/DepotDialog.lua
 --
 -- Products tab orders work like the Buy tab (Tyson's ruling, 2026-10-12): stored litres
 -- go first and the market covers the rest, so an empty depot still fills a bag or tank
@@ -67,6 +67,7 @@ local system = DepotSystem.new(pricing)
 local depotId = system:registerDepot()
 g_DepotManager = {
     depotSystem = system,
+    sfBridge = SoilFertilizerBridge.new(),   -- #104: the depot's fill type list, as the game builds it
     depots = { [depotId] = { rootNode = 1 } },
     depotProductSpawnNodes = {},
     depotUnloadNodes = {},

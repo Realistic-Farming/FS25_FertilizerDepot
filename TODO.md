@@ -106,3 +106,9 @@
 - [x] `src/DepotSystem.lua`: `isOwnedByFarm`; `findVehicleNearPosition`, `findCompatibleVehicle` and `buildNearbyFillMap` take the asking farm and skip a vehicle, or an attached implement, whose `getOwnerFarmId()` is not that farm; with no farm they find nothing. `buyFillType` and `sellFillType` pass the farm they act for. `src/ui/DepotDialog.lua`: the Sell tab list and the Buy tab pre-check ask as the local player's farm.
 - [~] In game (owed): two farms in a multiplayer session; farm 2 parks a loaded trailer at a depot; farm 1 opens the Sell tab and must not see it, and a sell request for that product must be refused.
 - [ ] Known gaps, not part of this change: the server still does not check that the player is at the depot or may use it; a vehicle with no owner (farm 0) is refused too, so a public vehicle cannot be sold from or filled here.
+
+## 2026-12-22: depot fill type names are checked
+
+- [x] `src/DepotSystem.lua`: `findDepotFillType(name, productsOnly)` returns the depot's own entry for a name in its fill type list (its product list for an order) and logs a refusal otherwise; `buyFillType`, `sellFillType` and `orderProduct` refuse a name it does not find and take the fill type index from the entry, never from the request. A refused request returns `fd_error_server` (buy, sell) or `fd_products_no_object` (order); no new text.
+- [~] In game (owed): with a second player on a server, a Buy and a Sell of a listed product still work. The dialogs only offer listed names, so a normal player sees no difference.
+- [ ] Known gaps, not part of this change: the price per litre (`SoilFertilizerBridge:getBasePrice` reads `ft.economy.pricePerLiter`, which the game does not set, so only the six vanilla types use the built-in table and every other product is priced at the 1.00 fallback); a save that already holds a storage entry for a made-up name keeps it.
