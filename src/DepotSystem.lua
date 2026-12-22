@@ -95,12 +95,20 @@ local function vehicleFillUnitAccepts(veh, fuIdx, fillTypeIndex)
     return veh:getFillUnitAllowsFillType(fuIdx, fillTypeIndex)
 end
 
-local function findVehicleNearPosition(px, pz, fillTypeIndex, forSell, radiusSq)
+--- #103: whether `veh` belongs to `farmId`. The depot sells and fills the asking farm's own
+--- vehicles only; an attached trailer is checked on its own owner, not its tractor's. With no
+--- farm, or a vehicle that cannot say who owns it, the answer is no.
+local function isOwnedByFarm(veh, farmId)
+    if type(farmId) ~= "number" or veh == nil or type(veh.getOwnerFarmId) ~= "function" then return false end
+    return veh:getOwnerFarmId() == farmId
+end
+
+local function findVehicleNearPosition(px, pz, fillTypeIndex, forSell, radiusSq, farmId)
     if not g_currentMission then return nil, nil end
 
     local rSq = radiusSq or VEHICLE_SEARCH_RADIUS_SQ
     local vehicleList = g_currentMission.vehicleSystem and g_currentMission.vehicleSystem.vehicles or {}
-    local totalVehicles, inRange, rejectType, rejectFull = 0, 0, 0, 0
+    local totalVehicles, inRange, rejectType, rejectFull, rejectOwner = 0, 0, 0, 0, 0
 
     for _, vehicle in ipairs(vehicleList) do
         if vehicle and vehicle.rootNode then
@@ -118,7 +126,9 @@ local function findVehicleNearPosition(px, pz, fillTypeIndex, forSell, radiusSq)
                 collectVehiclesRecursive(vehicle, targets)
                 for _, veh in ipairs(targets) do
                     local spec = veh.spec_fillUnit
-                    if spec and spec.fillUnits then
+                    local mine = isOwnedByFarm(veh, farmId)
+                    if spec and spec.fillUnits and not mine then rejectOwner = rejectOwner + 1 end
+                    if spec and spec.fillUnits and mine then
                         for fuIdx, fillUnit in ipairs(spec.fillUnits) do
                             if forSell then
                                 if fillUnit.fillType == fillTypeIndex and (fillUnit.fillLevel or 0) > 0 then
@@ -146,15 +156,16 @@ local function findVehicleNearPosition(px, pz, fillTypeIndex, forSell, radiusSq)
         end
     end
 
-    DepotLogger.debug("Vehicle search failed: origin=(%.0f,%.0f) ftIdx=%s total=%d inRange=%d rejectType=%d rejectFull=%d",
-        px, pz, tostring(fillTypeIndex), totalVehicles, inRange, rejectType, rejectFull)
+    DepotLogger.debug("Vehicle search failed: origin=(%.0f,%.0f) ftIdx=%s total=%d inRange=%d rejectType=%d rejectFull=%d rejectOwner=%d",
+        px, pz, tostring(fillTypeIndex), totalVehicles, inRange, rejectType, rejectFull, rejectOwner)
     return nil, nil
 end
 
 -- Single-pass scan: returns {[fillTypeIndex] = {vehicle, unitIndex, fillLevel}} for all
 -- fill units that have content AND are within range of any of the depot's search nodes.
 -- Used by refreshSellTab to avoid N separate vehicle scans (one per fill type).
-function DepotSystem:buildNearbyFillMap(depotId)
+-- Only vehicles owned by farmId are listed (#103); with no farm the map is empty.
+function DepotSystem:buildNearbyFillMap(depotId, farmId)
     local placeable = g_DepotManager and g_DepotManager.depots[depotId]
     if not placeable or not placeable.rootNode then return {} end
     if not g_currentMission then return {} end
@@ -194,7 +205,7 @@ function DepotSystem:buildNearbyFillMap(depotId)
                 collectVehiclesRecursive(vehicle, targets)
                 for _, veh in ipairs(targets) do
                     local spec = veh.spec_fillUnit
-                    if spec and spec.fillUnits then
+                    if spec and spec.fillUnits and isOwnedByFarm(veh, farmId) then
                         for fuIdx, fillUnit in ipairs(spec.fillUnits) do
                             local ftIdx = fillUnit.fillType
                             if ftIdx and ftIdx > 0 and not result[ftIdx] then
@@ -213,20 +224,21 @@ function DepotSystem:buildNearbyFillMap(depotId)
     return result
 end
 
--- Public wrapper using the depot's root node as search origin.
-function DepotSystem:findCompatibleVehicle(depotId, fillTypeIndex, forSell)
+-- Public wrapper using the depot's root node as search origin. Only a vehicle owned by
+-- farmId is found (#103); with no farm nothing is.
+function DepotSystem:findCompatibleVehicle(depotId, fillTypeIndex, forSell, farmId)
     local placeable = g_DepotManager and g_DepotManager.depots[depotId]
     if not placeable or not placeable.rootNode then return nil, nil end
 
     local px, _, pz = getWorldTranslation(placeable.rootNode)
-    local v, u = findVehicleNearPosition(px, pz, fillTypeIndex, forSell)
+    local v, u = findVehicleNearPosition(px, pz, fillTypeIndex, forSell, nil, farmId)
     if v then return v, u end
 
     -- Search near unload node (vehicle sell zone)
     local unloadNode = g_DepotManager.depotUnloadNodes[depotId]
     if unloadNode then
         local ux, _, uz = getWorldTranslation(unloadNode)
-        local v, u = findVehicleNearPosition(ux, uz, fillTypeIndex, forSell, VEHICLE_UNLOAD_SEARCH_RADIUS_SQ)
+        local v, u = findVehicleNearPosition(ux, uz, fillTypeIndex, forSell, VEHICLE_UNLOAD_SEARCH_RADIUS_SQ, farmId)
         if v then return v, u end
     end
 
@@ -235,7 +247,7 @@ function DepotSystem:findCompatibleVehicle(depotId, fillTypeIndex, forSell)
     local spawnNode = g_DepotManager.depotProductSpawnNodes[depotId]
     if spawnNode then
         local sx, _, sz = getWorldTranslation(spawnNode)
-        return findVehicleNearPosition(sx, sz, fillTypeIndex, forSell, VEHICLE_UNLOAD_SEARCH_RADIUS_SQ)
+        return findVehicleNearPosition(sx, sz, fillTypeIndex, forSell, VEHICLE_UNLOAD_SEARCH_RADIUS_SQ, farmId)
     end
 
     return nil, nil
@@ -260,7 +272,7 @@ function DepotSystem:buyFillType(depotId, fillTypeName, fillTypeIndex, requested
     local liters = math.max(DepotConstants.MIN_PURCHASE_LITERS,
                    math.min(DepotConstants.MAX_PURCHASE_LITERS, requestedLiters))
 
-    local vehicle, unitIndex = self:findCompatibleVehicle(depotId, fillTypeIndex, false)
+    local vehicle, unitIndex = self:findCompatibleVehicle(depotId, fillTypeIndex, false, farmId)
     if not vehicle then return false, "fd_depot_no_trailer", 0 end
 
     local freeCapacity = vehicle:getFillUnitFreeCapacity(unitIndex)
@@ -402,7 +414,7 @@ function DepotSystem:sellFillType(depotId, fillTypeName, fillTypeIndex, requeste
         if resolvedIdx and resolvedIdx > 0 then fillTypeIndex = resolvedIdx end
     end
 
-    local vehicle, unitIndex = self:findCompatibleVehicle(depotId, fillTypeIndex, true)
+    local vehicle, unitIndex = self:findCompatibleVehicle(depotId, fillTypeIndex, true, farmId)
     if not vehicle then return false, "fd_depot_no_trailer", 0, 0 end
 
     local available = vehicle:getFillUnitFillLevel(unitIndex)

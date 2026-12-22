@@ -307,7 +307,7 @@ function DepotDialog:refreshSellTab()
 
     if system and self.depotId then
         -- Single vehicle scan across all fill types (avoids N separate 96-vehicle searches)
-        local nearbyFills = system:buildNearbyFillMap(self.depotId)
+        local nearbyFills = system:buildNearbyFillMap(self.depotId, g_localPlayer and g_localPlayer.farmId)
         for _, ft in ipairs(self.fillTypes) do
             if ft.fillTypeIndex and ft.fillTypeIndex > 0 then
                 local entry = nearbyFills[ft.fillTypeIndex]
@@ -495,7 +495,7 @@ function DepotDialog:onConfirmOrder()
     -- "no trailer".
     local vehicle, unitIndex
     if system then
-        vehicle, unitIndex = system:findCompatibleVehicle(self.depotId, ft.fillTypeIndex, false)
+        vehicle, unitIndex = system:findCompatibleVehicle(self.depotId, ft.fillTypeIndex, false, farmId)
     end
 
     if vehicle and unitIndex then

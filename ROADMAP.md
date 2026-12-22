@@ -101,3 +101,9 @@
 - [x] The depot Settings action is admin only now, and its handler checks for a master user itself instead of letting any farm manager through. Before, one farm manager could set a negative buy multiplier (a purchase then paid the buyer) or a sell ratio above 1 (selling the same litres back was a gain) for every farm, and a remote call with no user skipped the check altogether. The host's own call and an admin still change the settings, and only to a value the settings dialog offers (#102).
 - [x] Tests: new bar `FD-102-settings_admin_only_test.lua` (140 rows, 108 fail on development); mutation battery 21 of 21 killed.
 - [~] Not proved: in game with a second player on a server. The Settings Hub route writes the same settings and is not changed here.
+
+## 2026-12-22: the depot sells and fills only the asking farm's own vehicles (vehicle owner fix)
+
+- [x] The depot looked for a vehicle near it by distance and fill type and never asked whose vehicle it was. In multiplayer a player standing next to another farm's trailer could sell that farm's load and be paid for it, or fill that farm's nearly empty trailer at the buyer's cost, and the Sell tab listed such a trailer. The search now takes only vehicles that belong to the asking farm; an attached trailer is checked on its own owner, not its tractor's (#103).
+- [x] Tests: new bar `FD-103-vehicle_owner_test.lua` (70 rows, 42 fail on development); mutation battery 18 of 18 killed. The older buy bar `FD-T3-buy_charge_filled_test.lua` gives its vehicles an owner and its battery still kills 14 of 14.
+- [~] Not proved: in game with two farms. Not part of this change: the server does not check that the player stands at the depot or may use that depot (the issue names both), and a farm that contracts for another farm still cannot sell or fill that farm's vehicles here.
