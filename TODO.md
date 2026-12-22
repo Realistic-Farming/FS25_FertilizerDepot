@@ -112,3 +112,9 @@
 - [x] `src/DepotSystem.lua`: `findDepotFillType(name, productsOnly)` returns the depot's own entry for a name in its fill type list (its product list for an order) and logs a refusal otherwise; `buyFillType`, `sellFillType` and `orderProduct` refuse a name it does not find and take the fill type index from the entry, never from the request. A refused request returns `fd_error_server` (buy, sell) or `fd_products_no_object` (order); no new text.
 - [~] In game (owed): with a second player on a server, a Buy and a Sell of a listed product still work. The dialogs only offer listed names, so a normal player sees no difference.
 - [ ] Known gaps, not part of this change: the price per litre (`SoilFertilizerBridge:getBasePrice` reads `ft.economy.pricePerLiter`, which the game does not set, so only the six vanilla types use the built-in table and every other product is priced at the 1.00 fallback); a save that already holds a storage entry for a made-up name keeps it.
+
+## 2026-12-22: product order refunds a failed pallet
+
+- [x] `src/DepotSystem.lua` `orderProduct`: `quantity` is `math.floor`ed before the clamp (NaN refused); the price and the stock are still taken up front, and each unit keeps its share (`unitCost`, `unitStock`); the load callback of a unit whose spawn is not `VehicleLoadingState.OK`, or returns no vehicle, gives that share back once (a `settled` flag), to the ordering farm.
+- [~] In game (owed): order one to five bags or tanks on the Products tab and check the money and the stock follow the pallets that appear.
+- [ ] Known gaps, not part of this change: a spawn whose callback never fires keeps its charge; the price per litre (see the fill type entry above).

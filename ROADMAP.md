@@ -113,3 +113,9 @@
 - [x] The Buy, Sell and product order actions took a fill type name and index from the client and, for a name outside the depot's list, kept the client's index. Any fill type the engine knows could be bought or sold, and every made-up name added a permanent storage entry that goes into the save. Now only a name in the depot's fill type list is traded (an order: only a name in its product list), the index always comes from that entry, and a refusal is logged and changes nothing (#104).
 - [x] Tests: new bar `FD-104-known_fill_types_test.lua` (111 rows, 59 fail on development); mutation battery 13 of 13 killed. The bulk order bar `products_like_bulk_test.lua` now uses the real fill type bridge.
 - [~] Not proved: in game. Not part of this change: the price per litre. The depot reads the price from a field the game does not set, so most products are priced by a fallback; fixing that moves every price and is a separate change (#104 stays open for it).
+
+## 2026-12-22: a product order charges only for pallets that spawn (order charge fix)
+
+- [x] A product order took the full price and the stock for every unit before any pallet had spawned, and a unit whose pallet failed to spawn gave nothing back; the quantity was clamped but not rounded, so an order for 2.5 was charged for 2.5 units while two pallets spawned. Now the quantity is rounded down (an order below one unit is still one unit), the price and the stock are still taken up front, and a unit whose pallet does not spawn gives back its own share of both, once (#105).
+- [x] Tests: new bar `FD-105-order_charge_spawn_test.lua` (70 rows, 30 fail on development); mutation battery 17 of 17 killed.
+- [~] Not proved: in game. A failed spawn is hard to provoke by hand; the bar models the engine's asynchronous spawn and its result.
