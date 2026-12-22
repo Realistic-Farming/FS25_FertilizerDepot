@@ -100,3 +100,9 @@
 - [x] `src/integrations/FDNetworkSyncBridge.lua`: the Settings action is registered `adminOnly = true`; `handleSettings` accepts the host's own call (`runLocal` passes a third argument that a remote call cannot carry) or a master user, refuses everything else with a log line, and stores a value only when it matches an entry of the settings dialog's option lists (`CAPACITY_OPTIONS`, `SELL_RATIO_OPTIONS`, `BUY_MULT_OPTIONS`), as that entry. It syncs only when a setting changed.
 - [~] In game (owed): on a server, as the admin change the buy multiplier in the depot settings and check the Buy tab price follows; a second player who is not an admin must not be able to change it.
 - [ ] Known gaps, not part of this change: the Settings Hub route (`DepotSettingsHubBridge` `applyChange`) writes `g_DepotManager.settings` without its own range check and relies on the hub's admin gate; a settings file on disk with a value outside the list is still loaded as it is.
+
+## 2026-12-22: depot vehicle search takes the asking farm's own vehicles
+
+- [x] `src/DepotSystem.lua`: `isOwnedByFarm`; `findVehicleNearPosition`, `findCompatibleVehicle` and `buildNearbyFillMap` take the asking farm and skip a vehicle, or an attached implement, whose `getOwnerFarmId()` is not that farm; with no farm they find nothing. `buyFillType` and `sellFillType` pass the farm they act for. `src/ui/DepotDialog.lua`: the Sell tab list and the Buy tab pre-check ask as the local player's farm.
+- [~] In game (owed): two farms in a multiplayer session; farm 2 parks a loaded trailer at a depot; farm 1 opens the Sell tab and must not see it, and a sell request for that product must be refused.
+- [ ] Known gaps, not part of this change: the server still does not check that the player is at the depot or may use it; a vehicle with no owner (farm 0) is refused too, so a public vehicle cannot be sold from or filled here.

@@ -73,6 +73,9 @@ local function vehicle(node, held, level, capacity, opts)
     local fu = { fillType = held or 0, fillLevel = level or 0, capacity = capacity or 3000 }
     v.spec_fillUnit = { fillUnits = { fu } }
     local supported = { [UREA_IDX] = true, [UAN_IDX] = true }
+    -- #103: the depot fills only the asking farm's own vehicle; every group here acts as farm 1
+    -- unless it says otherwise (group M acts as farm 2).
+    function v:getOwnerFarmId() return opts.owner or 1 end
     function v:getFillUnitSupportsFillType(_i, ft) return supported[ft] == true end
     function v:getFillUnitAllowsFillType(i, ft)
         if self:getFillUnitSupportsFillType(i, ft) then
@@ -240,10 +243,10 @@ end)
 group("J", function()
     local dm, id = setup()
     place(vehicle(11, UAN_IDX, 500))
-    local v, u = dm.depotSystem:findCompatibleVehicle(id, UREA_IDX, false)
+    local v, u = dm.depotSystem:findCompatibleVehicle(id, UREA_IDX, false, 1)
     T.eq("J: the dialog pre-check finds no vehicle", v, nil)
     place(vehicle(12), 4)
-    v, u = dm.depotSystem:findCompatibleVehicle(id, UREA_IDX, false)
+    v, u = dm.depotSystem:findCompatibleVehicle(id, UREA_IDX, false, 1)
     T.ok("J: an empty tank is found", v ~= nil)
     T.eq("J: unit index", u, 1)
 end)
@@ -278,7 +281,7 @@ group("M", function()
         return 1.0
     end }
     g_localPlayer = { farmId = 1 }                      -- the machine's player is farm 1
-    place(vehicle(15))
+    place(vehicle(15, nil, nil, nil, { owner = 2 }))     -- farm 2's own vehicle
     local ok, _, litres = dm.depotSystem:buyFillType(id, "UREA", UREA_IDX, 1000, 2)
     T.eq("M: success", ok, true)
     T.eq("M: litres", litres, 1000)
