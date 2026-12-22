@@ -123,3 +123,9 @@
 
 - [x] `tools/test/mutate_fd102_settings_admin.py` and `tools/test/mutate_fd_t3_buy_charge_filled.py`: an anchor and its replacement are converted to the line endings the target file has (CRLF or LF) before it is counted and applied; the restore stays byte for byte (sha256 checked).
 - Test tooling only, no in-game check.
+
+## 2026-12-22: depot price is the registered price
+
+- [x] `src/integrations/SoilFertilizerBridge.lua`: `registeredPrice(ft)` reads `ft.pricePerLiter` (a positive finite number, else nil); `getFillTypeList` and `getBasePrice` use it, then the `VANILLA_FILL_TYPES` table (vanilla names), then 1.00. `economy.pricePerLiter` is not read any more. `DepotPricing` is unchanged.
+- [~] In game (owed): open a depot and check the Buy tab price of urea against Soil's registered 0.55 a litre (with the depot's seasonal factor and buy multiplier on top), and that compost costs a few cents a litre.
+- [ ] Known gaps, not part of this change: a type whose registered price is 0 is priced by the table or 1.00 and not at 0; the depot's own balance (the sell ratio and the seasonal factors) is not retuned for the lower prices.

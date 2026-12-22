@@ -58,7 +58,7 @@ g_fillTypeManager = {
     getFillTypeByIndex = function(_s, idx)
         if NAMES[idx] == nil then return nil end
         return { name = NAMES[idx], title = NAMES[idx], palletFilename = "pallets/bigBag_urea.xml",
-                 economy = { pricePerLiter = PRICE } }
+                 pricePerLiter = PRICE, economy = {} }
     end,
 }
 
