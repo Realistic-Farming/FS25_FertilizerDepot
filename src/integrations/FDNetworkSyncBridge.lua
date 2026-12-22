@@ -138,41 +138,70 @@ local function handleProductOrder(userId, args, localFarmId)
     return success, reason
 end
 
-local function handleSettings(userId, args)
+--- Whether `userId` is a master user (an admin) as the server resolves it. No id, an
+--- unknown id or a missing user manager is nobody.
+local function isAdminUser(userId)
+    if userId == nil then return false end
+    local mission = g_currentMission
+    local um = mission ~= nil and mission.userManager or nil
+    if um == nil or type(um.getUserByUserId) ~= "function" then return false end
+    local user = um:getUserByUserId(userId)
+    if user == nil or type(user.getIsMasterUser) ~= "function" then return false end
+    return user:getIsMasterUser() == true
+end
+
+--- #102: a depot setting takes only a value the settings dialog offers. Returns that option,
+--- so what is stored is the list's own number, or nil for anything else (NaN and infinity
+--- included).
+local function offeredValue(options, value)
+    local n = tonumber(value)
+    if n == nil or n ~= n then return nil end
+    for _, option in ipairs(options) do
+        if math.abs(option - n) < 0.001 then return option end
+    end
+    return nil
+end
+
+--- Depot settings are server-wide and saved with the game, so only an admin changes them
+--- (#102). `hostCall` is the third argument runLocal supplies for the host's own call. A
+--- remote sender goes through NetworkSync, which passes (userId, args) and nothing else,
+--- so it can never carry the mark; a call with no user and no mark is refused.
+local function handleSettings(userId, args, hostCall)
     if type(args) ~= "table" then return end
     local key, value = args[1], args[2]
+    if type(key) ~= "string" then return end
     if not g_DepotManager then return end
 
-    -- Admin/farm-manager gate (mirrors old DepotSettingsEvent authorization)
-    if userId ~= nil then
-        local user = g_currentMission.userManager
-                    and g_currentMission.userManager:getUserByUserId(userId)
-        local isAdmin = user ~= nil and user:getIsMasterUser()
-        local isFarmManager = false
-        if user then
-            local farm = g_farmManager:getFarmByUserId(userId)
-            isFarmManager = farm ~= nil and farm:isUserFarmManager(userId)
-        end
-        if not isAdmin and not isFarmManager then
-            DepotLogger.warning("FDNetworkSyncBridge: non-admin settings change blocked (userId=%s)", tostring(userId))
-            return
-        end
+    if hostCall ~= true and not isAdminUser(userId) then
+        DepotLogger.warning("FDNetworkSyncBridge: non-admin settings change blocked (userId=%s)", tostring(userId))
+        return
     end
 
     local s = g_DepotManager.settings
+    local changed = false
     if key == "seasonalPricing" then
         s.seasonalPricing = (value == "true")
+        changed = true
     elseif key == "storageCapacity" then
-        s.storageCapacity = tonumber(value) or s.storageCapacity
+        local v = offeredValue(DepotSettings.CAPACITY_OPTIONS, value)
+        if v ~= nil then s.storageCapacity = v; changed = true end
     elseif key == "sellRatio" then
-        s.sellRatio = tonumber(value) or s.sellRatio
+        local v = offeredValue(DepotSettings.SELL_RATIO_OPTIONS, value)
+        if v ~= nil then s.sellRatio = v; changed = true end
     elseif key == "buyMultiplier" then
-        s.buyMultiplier = tonumber(value) or s.buyMultiplier
+        local v = offeredValue(DepotSettings.BUY_MULT_OPTIONS, value)
+        if v ~= nil then s.buyMultiplier = v; changed = true end
     elseif key == "debugLogging" then
         s.debugLogging = (value == "true")
         DepotLogger._debug = s.debugLogging
+        changed = true
     end
 
+    if not changed then
+        DepotLogger.warning("FDNetworkSyncBridge: settings change refused (key=%s, value=%s)",
+            tostring(key), tostring(value))
+        return
+    end
     FDNetworkSyncBridge.syncNow()
 end
 
@@ -324,6 +353,10 @@ local function runLocal(actionId, args)
     if TRANSACTION_ACTIONS[actionId] then
         local localFarmId = g_localPlayer and g_localPlayer.farmId or nil
         results = { pcall(handler, nil, args, localFarmId) }
+    elseif actionId == FDNetworkSyncBridge.ACTION_SETTINGS then
+        -- #102: the third argument marks the host's own call. A remote call arrives through
+        -- NetworkSync with two arguments and cannot carry it.
+        results = { pcall(handler, nil, args, true) }
     else
         results = { pcall(handler, nil, args) }
     end
@@ -371,7 +404,7 @@ function FDNetworkSyncBridge.register()
         ns:registerAction(FDNetworkSyncBridge.ACTION_PRODUCT_ORDER, {
             adminOnly = false, onAction = ACTION_HANDLERS[FDNetworkSyncBridge.ACTION_PRODUCT_ORDER] })
         ns:registerAction(FDNetworkSyncBridge.ACTION_SETTINGS, {
-            adminOnly = false, onAction = ACTION_HANDLERS[FDNetworkSyncBridge.ACTION_SETTINGS] })
+            adminOnly = true, onAction = ACTION_HANDLERS[FDNetworkSyncBridge.ACTION_SETTINGS] })
 
         ns:registerModule(FDNetworkSyncBridge.STATE_MODULE_ID, {
             channel      = FDNetworkSyncBridge.STATE_CHANNEL,

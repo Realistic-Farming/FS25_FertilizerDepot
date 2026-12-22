@@ -94,3 +94,9 @@
 - [x] `src/DepotManager.lua` `_checkDepotVehicles`: the seated vehicle comes from `g_localPlayer:getCurrentVehicle()` (nil without a local player, so a dedicated server does nothing). Bar `FD-T1-drive_up_sell_prompt_test.lua` goes through `DepotManager:update(dt)`; battery `tools/test/mutate_fd_t1_drive_up_prompt.py`, 16 of 16.
 - [~] In game (owed): drive a sprayer with UREA to the unload marker, answer Yes, check the sale and the money.
 - [ ] Known gaps, not part of this change: the same dead field is still the fallback in `_checkDepotProximity` (harmless while `g_localPlayer.rootNode` answers first); the sale request names no vehicle, so the server drains the first vehicle near the depot that holds the product, whoever owns it (no owner check yet); the prompt also shows for products the hall takes as production input.
+
+## 2026-12-22: depot settings are admin only
+
+- [x] `src/integrations/FDNetworkSyncBridge.lua`: the Settings action is registered `adminOnly = true`; `handleSettings` accepts the host's own call (`runLocal` passes a third argument that a remote call cannot carry) or a master user, refuses everything else with a log line, and stores a value only when it matches an entry of the settings dialog's option lists (`CAPACITY_OPTIONS`, `SELL_RATIO_OPTIONS`, `BUY_MULT_OPTIONS`), as that entry. It syncs only when a setting changed.
+- [~] In game (owed): on a server, as the admin change the buy multiplier in the depot settings and check the Buy tab price follows; a second player who is not an admin must not be able to change it.
+- [ ] Known gaps, not part of this change: the Settings Hub route (`DepotSettingsHubBridge` `applyChange`) writes `g_DepotManager.settings` without its own range check and relies on the hub's admin gate; a settings file on disk with a value outside the list is still loaded as it is.
