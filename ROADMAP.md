@@ -119,3 +119,9 @@
 - [x] A product order took the full price and the stock for every unit before any pallet had spawned, and a unit whose pallet failed to spawn gave nothing back; the quantity was clamped but not rounded, so an order for 2.5 was charged for 2.5 units while two pallets spawned. Now the quantity is rounded down (an order below one unit is still one unit), the price and the stock are still taken up front, and a unit whose pallet does not spawn gives back its own share of both, once (#105).
 - [x] Tests: new bar `FD-105-order_charge_spawn_test.lua` (70 rows, 30 fail on development); mutation battery 17 of 17 killed.
 - [~] Not proved: in game. A failed spawn is hard to provoke by hand; the bar models the engine's asynchronous spawn and its result.
+
+## 2026-12-22: the depot mutation batteries match anchors to the file's line endings (battery tooling)
+
+- [x] `mutate_fd102_settings_admin.py` wrote its multi-line anchors with CRLF and `mutate_fd_t3_buy_charge_filled.py` with plain line breaks, so each reported "ANCHOR count 0" and ran nothing on a working copy with the other line endings (for example a Windows checkout with CRLF files against the repository's plain line breaks). Both now match an anchor to the file's own line endings, as the newer batteries do.
+- [x] Checked on a CRLF working copy and on a temporary LF one: 21 of 21 and 14 of 14 mutants killed on both.
+- Test tooling only, no in-game check.
