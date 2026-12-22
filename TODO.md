@@ -118,3 +118,8 @@
 - [x] `src/DepotSystem.lua` `orderProduct`: `quantity` is `math.floor`ed before the clamp (NaN refused); the price and the stock are still taken up front, and each unit keeps its share (`unitCost`, `unitStock`); the load callback of a unit whose spawn is not `VehicleLoadingState.OK`, or returns no vehicle, gives that share back once (a `settled` flag), to the ordering farm.
 - [~] In game (owed): order one to five bags or tanks on the Products tab and check the money and the stock follow the pallets that appear.
 - [ ] Known gaps, not part of this change: a spawn whose callback never fires keeps its charge; the price per litre (see the fill type entry above).
+
+## 2026-12-22: depot batteries read each file's line endings
+
+- [x] `tools/test/mutate_fd102_settings_admin.py` and `tools/test/mutate_fd_t3_buy_charge_filled.py`: an anchor and its replacement are converted to the line endings the target file has (CRLF or LF) before it is counted and applied; the restore stays byte for byte (sha256 checked).
+- Test tooling only, no in-game check.
