@@ -66,6 +66,27 @@ function DepotSystem:getStorageInfo(depotId)
     return info
 end
 
+--- #104: the depot's own entry for a fill type name a client sent, or nil. Only a name in the
+--- depot's fill type list is traded (for an order, only a name in its product list), and the
+--- index always comes from that entry, never from the request. A refusal is logged so an admin
+--- can see it.
+---@param fillTypeName any
+---@param productsOnly boolean|nil  true for a product order
+---@return table|nil  { name, fillTypeIndex, ... }
+function DepotSystem:findDepotFillType(fillTypeName, productsOnly)
+    local sf = g_DepotManager and g_DepotManager.sfBridge or nil
+    if type(fillTypeName) == "string" and sf ~= nil then
+        local list = productsOnly and sf:getProductFillTypeList() or sf:getFillTypeList()
+        for _, ft in ipairs(list) do
+            if ft.name == fillTypeName then return ft end
+        end
+    end
+    DepotLogger.warning("DepotSystem: refused a request for fill type '%s', which is not in the depot's %s list",
+        type(fillTypeName) == "string" and fillTypeName:sub(1, 40) or type(fillTypeName),
+        productsOnly and "product" or "fill type")
+    return nil
+end
+
 -- ─── Vehicle Search ──────────────────────────────────────
 
 local VEHICLE_SEARCH_RADIUS_SQ       = 8  * 8   -- 8m: parked trailers/sprayers at depot building
@@ -261,13 +282,11 @@ function DepotSystem:buyFillType(depotId, fillTypeName, fillTypeIndex, requested
     local depot = self._depots[depotId]
     if not depot then return false, "fd_error_depot", 0 end
 
-    -- Resolve fillTypeIndex from name to avoid SoilFertilizer index drift
-    if g_fillTypeManager then
-        local resolvedIdx = g_fillTypeManager:getFillTypeIndexByName(fillTypeName)
-        if resolvedIdx and resolvedIdx > 0 then
-            fillTypeIndex = resolvedIdx
-        end
-    end
+    -- #104: only a fill type of the depot's own list is traded, and its index comes from that
+    -- list, never from the request (which also guards against SoilFertilizer index drift).
+    local depotFillType = self:findDepotFillType(fillTypeName)
+    if not depotFillType then return false, "fd_error_server", 0 end
+    fillTypeIndex = depotFillType.fillTypeIndex
 
     local liters = math.max(DepotConstants.MIN_PURCHASE_LITERS,
                    math.min(DepotConstants.MAX_PURCHASE_LITERS, requestedLiters))
@@ -316,13 +335,11 @@ function DepotSystem:orderProduct(depotId, fillTypeName, fillTypeIndex, quantity
     local depot = self._depots[depotId]
     if not depot then return false, "fd_error_depot" end
 
-    -- Resolve index from name (guard against SF drift)
-    if g_fillTypeManager then
-        local resolvedIdx = g_fillTypeManager:getFillTypeIndexByName(fillTypeName)
-        if resolvedIdx and resolvedIdx > 0 then
-            fillTypeIndex = resolvedIdx
-        end
-    end
+    -- #104: only a product of the depot's own product list is ordered, and its index comes from
+    -- that list, never from the request (which also guards against SF drift).
+    local product = self:findDepotFillType(fillTypeName, true)
+    if not product then return false, "fd_products_no_object" end
+    fillTypeIndex = product.fillTypeIndex
 
     local fillType = g_fillTypeManager and g_fillTypeManager:getFillTypeByIndex(fillTypeIndex)
     if not fillType or not fillType.palletFilename or fillType.palletFilename == "" then
@@ -408,11 +425,11 @@ function DepotSystem:sellFillType(depotId, fillTypeName, fillTypeIndex, requeste
     local depot = self._depots[depotId]
     if not depot then return false, "fd_error_depot", 0, 0 end
 
-    -- Re-resolve fill type index from name to guard against SoilFertilizer index drift
-    if fillTypeName and g_fillTypeManager then
-        local resolvedIdx = g_fillTypeManager:getFillTypeIndexByName(fillTypeName)
-        if resolvedIdx and resolvedIdx > 0 then fillTypeIndex = resolvedIdx end
-    end
+    -- #104: only a fill type of the depot's own list is traded, and its index comes from that
+    -- list, never from the request (which also guards against SoilFertilizer index drift).
+    local depotFillType = self:findDepotFillType(fillTypeName)
+    if not depotFillType then return false, "fd_error_server", 0, 0 end
+    fillTypeIndex = depotFillType.fillTypeIndex
 
     local vehicle, unitIndex = self:findCompatibleVehicle(depotId, fillTypeIndex, true, farmId)
     if not vehicle then return false, "fd_depot_no_trailer", 0, 0 end
