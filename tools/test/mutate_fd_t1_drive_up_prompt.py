@@ -48,6 +48,11 @@ bad = 0
 for mid, rel, old, new, why in ns["MUTANTS"]:
     path = os.path.join(wt, rel)
     data = open(path, encoding="utf-8", newline="").read()
+    # An anchor is written with plain line breaks (or CRLF) and matched to the file's own line
+    # endings, so the battery runs the same on a CRLF working copy and on an LF one.
+    eol = "\r\n" if "\r\n" in data else "\n"
+    old = old.replace("\r\n", "\n").replace("\n", eol)
+    new = new.replace("\r\n", "\n").replace("\n", eol)
     if data.count(old) != 1:
         print(mid, "ANCHOR count", data.count(old)); bad += 1; continue
     h = hashlib.sha256(data.encode()).hexdigest()

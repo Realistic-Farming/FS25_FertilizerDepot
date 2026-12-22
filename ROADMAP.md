@@ -131,3 +131,9 @@
 - [x] The depot read a fill type's price from `ft.economy.pricePerLiter`, a field the game never sets (the engine keeps the price in `pricePerLiter` and uses the `economy` table only for the price history and the seasonal factors). So the six vanilla types took the depot's built-in table and every Soil Fertilizer product was charged a flat 1.00 a litre, buying and selling alike. The depot now uses the registered price, and only a type with no usable price falls back to the table or 1.00. Most prices go down: Soil products now run from 0.03 a litre (compost, biosolids) to 0.90 (urea 0.55, UAN32 0.74); liquid fertilizer is 1.20 (was 1.65), lime 0.225 (0.20), liquid manure, digestate and manure 0.033 (0.10 to 0.15) (#104).
 - [x] Tests: new bar `FD-104-registered_prices_test.lua` (52 rows, 22 fail on development); mutation battery 11 of 11 killed. The fill type stand-ins of five older bars now carry the price in `pricePerLiter` with an empty `economy` table, as the engine's fill types do.
 - [~] Not proved: in game. Not changed here: the seasonal factor and the buy multiplier and sell ratio settings, which apply on top of the price as before.
+
+## 2026-12-22: the drive-up prompt battery matches anchors to the file's line endings (battery tooling)
+
+- [x] `mutate_fd_t1_drive_up_prompt.py` wrote its multi-line anchors with plain line breaks, so on a working copy with CRLF files (a Windows checkout against the repository's plain line breaks) nine of its sixteen mutants reported "ANCHOR count 0" and ran nothing. It now matches an anchor to the file's own line endings, as the other depot batteries do.
+- [x] Checked on a CRLF working copy and on a temporary LF one: 16 of 16 mutants killed on both.
+- Test tooling only, no in-game check.
