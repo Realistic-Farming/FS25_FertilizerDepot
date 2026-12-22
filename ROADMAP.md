@@ -95,3 +95,9 @@
 - [x] Driving a vehicle that holds a depot product to within 8 m of a depot's unload marker now asks "Sell N L of X to depot for Y?". The check read `g_currentMission.controlledVehicle`, a FS22 field that FS25 never sets, so the prompt could never show. It now reads the vehicle the local player sits in, `g_localPlayer:getCurrentVehicle()`.
 - [x] Tests: new bar `FD-T1-drive_up_sell_prompt_test.lua` (26 rows, 14 fail on development); mutation battery 16 of 16 killed.
 - [~] Not proved: in game. The prompt opens a Yes/No dialog and needs a placed depot, a loaded sprayer and a seated player.
+
+## 2026-12-22: only an admin changes the depot settings (settings admin gate fix)
+
+- [x] The depot Settings action is admin only now, and its handler checks for a master user itself instead of letting any farm manager through. Before, one farm manager could set a negative buy multiplier (a purchase then paid the buyer) or a sell ratio above 1 (selling the same litres back was a gain) for every farm, and a remote call with no user skipped the check altogether. The host's own call and an admin still change the settings, and only to a value the settings dialog offers (#102).
+- [x] Tests: new bar `FD-102-settings_admin_only_test.lua` (140 rows, 108 fail on development); mutation battery 21 of 21 killed.
+- [~] Not proved: in game with a second player on a server. The Settings Hub route writes the same settings and is not changed here.
