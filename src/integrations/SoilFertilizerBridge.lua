@@ -9,6 +9,16 @@
 SoilFertilizerBridge = SoilFertilizerBridge or {}
 local SoilFertilizerBridge_mt = Class(SoilFertilizerBridge)
 
+--- #104: the price per litre the game registers for a fill type, or nil when it has none. The
+--- engine's fill type (FillTypeDesc) carries it as `pricePerLiter`; its `economy` table holds only
+--- the price history and the seasonal factors, so `economy.pricePerLiter` is never set. A price
+--- that is not a positive finite number is no price.
+local function registeredPrice(ft)
+    local p = ft ~= nil and tonumber(ft.pricePerLiter) or nil
+    if p ~= nil and p == p and p > 0 and p < math.huge then return p end
+    return nil
+end
+
 function SoilFertilizerBridge.new()
     local self = setmetatable({}, SoilFertilizerBridge_mt)
     self._fillTypeList = nil         -- cached on first call
@@ -42,7 +52,7 @@ function SoilFertilizerBridge:getFillTypeList()
             g_fillTypeManager:getFillTypeIndexByName(name)
         if ftIndex and ftIndex > 0 then
             local ft = g_fillTypeManager:getFillTypeByIndex(ftIndex)
-            local price = (ft and ft.economy and ft.economy.pricePerLiter) or 1.00
+            local price = registeredPrice(ft) or 1.00
             local title = (ft and ft.title) or name
             table.insert(list, {
                 name          = name,
@@ -64,8 +74,7 @@ function SoilFertilizerBridge:getFillTypeList()
                 g_fillTypeManager:getFillTypeIndexByName(entry.name)
             if ftIndex and ftIndex > 0 then
                 local ft = g_fillTypeManager:getFillTypeByIndex(ftIndex)
-                local price = (ft and ft.economy and ft.economy.pricePerLiter)
-                    or entry.pricePerLiter
+                local price = registeredPrice(ft) or entry.pricePerLiter
                 local title = (ft and ft.title) or entry.name
                 table.insert(list, {
                     name          = entry.name,
@@ -116,15 +125,14 @@ function SoilFertilizerBridge:getProductFillTypeList()
 end
 
 -- Returns the base price per liter for a fill type by name.
--- Uses game's registered price; falls back to DepotConstants.VANILLA_FILL_TYPES table.
+-- Uses the game's registered price (#104: `pricePerLiter`); falls back to the
+-- DepotConstants.VANILLA_FILL_TYPES table, then 1.00, only for a type with no usable price.
 function SoilFertilizerBridge:getBasePrice(fillTypeName)
     local ftIndex = g_fillTypeManager and
         g_fillTypeManager:getFillTypeIndexByName(fillTypeName)
     if ftIndex and ftIndex > 0 then
-        local ft = g_fillTypeManager:getFillTypeByIndex(ftIndex)
-        if ft and ft.economy and ft.economy.pricePerLiter then
-            return ft.economy.pricePerLiter
-        end
+        local price = registeredPrice(g_fillTypeManager:getFillTypeByIndex(ftIndex))
+        if price then return price end
     end
     for _, entry in ipairs(DepotConstants.VANILLA_FILL_TYPES) do
         if entry.name == fillTypeName then

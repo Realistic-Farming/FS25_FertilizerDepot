@@ -48,7 +48,7 @@ end
 local UREA_IDX, UAN_IDX = 41, 42
 local NAMES = { [UREA_IDX] = "UREA", [UAN_IDX] = "UAN32" }
 local THRESHOLD = 0.1          -- FillUnit fillTypeChangeThreshold, a fraction of capacity
-local PRICE = 2.0              -- per litre, the fill type's economy price
+local PRICE = 2.0              -- per litre, the fill type's registered price (FillTypeDesc.pricePerLiter)
 local NODE_POS = {}
 getWorldTranslation = function(n) local p = NODE_POS[n]; return p[1], 0, p[2] end
 ToolType = { UNDEFINED = 1 }
@@ -62,7 +62,7 @@ g_fillTypeManager = {
     getFillTypeNameByIndex = function(_s, idx) return NAMES[idx] end,
     getFillTypeByIndex = function(_s, idx)
         if NAMES[idx] == nil then return nil end
-        return { name = NAMES[idx], title = NAMES[idx], economy = { pricePerLiter = PRICE } }
+        return { name = NAMES[idx], title = NAMES[idx], pricePerLiter = PRICE, economy = {} }
     end,
 }
 

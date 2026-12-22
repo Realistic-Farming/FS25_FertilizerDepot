@@ -53,7 +53,7 @@ g_fillTypeManager = {
     getFillTypeNameByIndex = function(_s, idx) return NAMES[idx] end,
     getFillTypeByIndex = function(_s, idx)
         if NAMES[idx] == nil then return nil end
-        return { name = NAMES[idx], title = NAMES[idx], economy = { pricePerLiter = 0.5 } }
+        return { name = NAMES[idx], title = NAMES[idx], pricePerLiter = 0.5, economy = {} }
     end,
 }
 
