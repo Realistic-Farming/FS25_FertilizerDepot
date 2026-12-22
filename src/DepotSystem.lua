@@ -346,7 +346,11 @@ function DepotSystem:orderProduct(depotId, fillTypeName, fillTypeIndex, quantity
         return false, "fd_products_no_object"
     end
 
-    quantity = math.max(1, math.min(DepotConstants.MAX_PRODUCT_QUANTITY, quantity or 1))
+    -- #105: whole units only. The quantity is rounded down (an order below one unit is one unit,
+    -- as before), so the price is for the pallets the loop below really requests.
+    local requested = tonumber(quantity) or 1
+    if requested ~= requested then return false, "fd_error_server" end
+    quantity = math.max(1, math.min(DepotConstants.MAX_PRODUCT_QUANTITY, math.floor(requested)))
     local litresNeeded = quantity * DepotConstants.PRODUCT_LITRES_PER_UNIT
 
     -- As the Buy tab does (buyFillType): stored litres go first and the market covers
@@ -360,8 +364,14 @@ function DepotSystem:orderProduct(depotId, fillTypeName, fillTypeIndex, quantity
     if not farm then return false, "fd_error_farm" end
     if farm:getBalance() < cost then return false, "fd_depot_no_money" end
 
-    depot.storageLevel[fillTypeName] = stored - math.min(litresNeeded, stored)
+    local takenFromStock = math.min(litresNeeded, stored)
+    depot.storageLevel[fillTypeName] = stored - takenFromStock
     g_currentMission:addMoney(-cost, farmId, MoneyType.PURCHASE_FERTILIZER, true, true)
+
+    -- #105: the price and the stock are taken for every unit up front, as before; a unit whose
+    -- pallet does not spawn gives back its own share of both, once.
+    local unitCost  = cost / quantity
+    local unitStock = takenFromStock / quantity
 
     -- Spawn objects side by side (1.5m apart along world X)
     local palletFile = fillType.palletFilename
@@ -372,10 +382,15 @@ function DepotSystem:orderProduct(depotId, fillTypeName, fillTypeIndex, quantity
         data:setPosition(spawnX + offsetX, nil, spawnZ)  -- nil Y = terrain height auto-resolve
         data:setPropertyState(VehiclePropertyState.OWNED)
         data:setOwnerFarmId(farmId)
+        local settled = false
         data:load(function(_, vehicles, state, _)
-            if state ~= VehicleLoadingState.OK then
-                DepotLogger.warning("Product spawn failed for %s unit %d/%d",
+            if settled then return end
+            settled = true
+            if state ~= VehicleLoadingState.OK or vehicles == nil or vehicles[1] == nil then
+                DepotLogger.warning("Product spawn failed for %s unit %d/%d; its price and stock are given back",
                     fillTypeName, i, quantity)
+                g_currentMission:addMoney(unitCost, farmId, MoneyType.PURCHASE_FERTILIZER, true, true)
+                self:setStorageLevel(depotId, fillTypeName, (depot.storageLevel[fillTypeName] or 0) + unitStock)
                 return
             end
             -- Fill the spawned vehicle to its full capacity.
